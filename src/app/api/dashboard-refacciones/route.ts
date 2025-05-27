@@ -9,15 +9,16 @@ export async function GET(req: Request) {
     const filtro = url.searchParams.get("filtro");
 
     const now = new Date();
-    const currentMonth = now.toISOString().slice(0, 7); // 'YYYY-MM'
+    const currentMonth = now.toISOString().slice(0, 7);
+
 
     const datosKPI: any[] = await db.$queryRawUnsafe(`
       SELECT
-        SUM("existenciaFisica") AS "totalExistencias",
-        AVG("existenciaFisica") AS "promedioExistencias",
-        SUM(CASE WHEN "existenciaFisica" = 0 THEN 1 ELSE 0 END) AS "existenciasCero",
-        SUM(CASE WHEN "existenciaFisica" BETWEEN 1 AND 5 THEN 1 ELSE 0 END) AS "existenciasCriticas",
-        COUNT(CASE WHEN "existenciaFisica" < 10 THEN 1 ELSE NULL END) AS "existenciasBajo10"
+        SUM(existenciaFisica) AS totalExistencias,
+        AVG(existenciaFisica) AS promedioExistencias,
+        SUM(CASE WHEN existenciaFisica = 0 THEN 1 ELSE 0 END) AS existenciasCero,
+        SUM(CASE WHEN existenciaFisica BETWEEN 1 AND 5 THEN 1 ELSE 0 END) AS existenciasCriticas,
+        COUNT(CASE WHEN existenciaFisica < 10 THEN 1 ELSE NULL END) AS existenciasBajo10
       FROM refacciones_l3;
     `);
 
@@ -37,32 +38,35 @@ export async function GET(req: Request) {
       existenciasBajo10: Number(existenciasBajo10) ?? 0
     };
 
-    // Construcción de condición para filtro con sintaxis PostgreSQL
-    let condicion = `WHERE to_char("fechaIngreso", 'YYYY-MM') < '${currentMonth}'`;
+    // Construcción de condición para filtro
+        let condicion = `WHERE DATE_FORMAT(fechaIngreso, '%Y-%m') < '${currentMonth}'`;
+
 
     if (filtro) {
       if (/^\d{4}$/.test(filtro)) {
-        condicion = `WHERE EXTRACT(YEAR FROM "fechaIngreso") = ${filtro}`;
+        condicion = `WHERE YEAR(fechaIngreso) = ${filtro}`;
       } else if (/^\d{4}-\d{2}$/.test(filtro)) {
-        condicion = `WHERE to_char("fechaIngreso", 'YYYY-MM') = '${filtro}'`;
+        condicion = `WHERE DATE_FORMAT(fechaIngreso, '%Y-%m') = '${filtro}'`;
+
       } else if (/^\d{2}$/.test(filtro)) {
-        condicion = `WHERE to_char("fechaIngreso", 'MM') = '${filtro}'`;
+        condicion = `WHERE DATE_FORMAT(fechaIngreso, '%m') = '${filtro}'`;
+
       } else {
-        condicion = `WHERE "codigo" = '${filtro}'`;
+        condicion = `WHERE codigo = '${filtro}'`;
+
       }
     }
 
     const datosHistoricos: any[] = await db.$queryRawUnsafe(`
-      SELECT
-        to_char("fechaIngreso", 'YYYY-MM') AS mes,
-        SUM("existenciaFisica") AS "totalMes",
-        MAX("codigo") AS codigo,
-        MAX(descripcion) AS descripcion
-      FROM refacciones_l3
-      ${condicion}
-      GROUP BY mes
-      ORDER BY mes;
-    `);
+    SELECT
+      DATE_FORMAT(fechaIngreso, '%Y-%m') AS mes,
+      SUM(existenciaFisica) AS totalMes,
+      MAX(codigo) AS codigo
+    FROM refacciones_l3
+    ${condicion}
+    GROUP BY mes
+    ORDER BY mes;
+  `);
 
     const etiquetas: string[] = [];
     const valoresAcumulados: number[] = [];

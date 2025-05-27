@@ -61,10 +61,10 @@ export async function GET(): Promise<Response> {
     // Obtener datos históricos acumulados
     const datosMensuales = await db.$queryRawUnsafe<Dato[]>(`
       SELECT
-        DATE_FORMAT("fechaIngreso", '%Y-%m') AS mes,
-        SUM("existenciaFisica") AS "totalExistencias"
+       DATE_FORMAT(fechaIngreso, '%Y-%m') AS mes,
+        SUM(existenciaFisica) AS totalExistencias
       FROM refacciones_l3
-      WHERE DATE_FORMAT("fechaIngreso", '%Y-%m') < '${currentMonth}'
+      WHERE DATE_FORMAT(fechaIngreso, '%Y-%m') < '${currentMonth}'
       GROUP BY mes
       ORDER BY mes;
     `);
@@ -92,13 +92,13 @@ export async function GET(): Promise<Response> {
     // Obtener valores reales futuros alineados con la predicción
     const valoresReales = await db.$queryRawUnsafe<Dato[]>(`
       SELECT
-        DATE_FORMAT("fechaIngreso", '%Y-%m') AS mes,
-        SUM("existenciaFisica") AS totalExistencias
-      FROM refacciones_l3
-      WHERE DATE_FORMAT("fechaIngreso", '%Y-%m') >= (
-        SELECT DATE_FORMAT(DATE_ADD(MAX("fechaIngreso"), INTERVAL 1 MONTH), '%Y-%m')
+        DATE_FORMAT(fechaIngreso, '%Y-%m') AS mes,
+        SUM(existenciaFisica) AS totalExistencias
         FROM refacciones_l3
-      )
+          WHERE DATE_FORMAT(fechaIngreso, '%Y-%m') >= (
+          SELECT DATE_FORMAT(DATE_ADD(MAX(fechaIngreso), INTERVAL 1 MONTH), '%Y-%m')
+          FROM refacciones_l3
+        )
       GROUP BY mes
       ORDER BY mes
       LIMIT 7;
